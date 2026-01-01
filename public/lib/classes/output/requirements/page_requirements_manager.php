@@ -893,10 +893,27 @@ class page_requirements_manager {
         } else {
             if ($dir = core_component::get_component_directory($component)) {
                 if (file_exists("$dir/module.js")) {
-                    if (strpos($dir, $CFG->dirroot . '/') === 0) {
-                        $dir = substr($dir, strlen($CFG->dirroot));
-                        $module = ['name' => $component, 'fullpath' => "$dir/module.js", 'requires' => []];
+
+                    // Windows is not case-sensitive, this is ignored
+
+                    // Replace the original OS-sensitive check and make the check only with slashes
+                    $normalizedDir = str_replace('\\', '/', $dir);
+                    $normalizedDirRoot = str_replace('\\', '/', $CFG->dirroot);
+
+                    $normalizedDir = rtrim($normalizedDir, '/'); // ensure that there are no slashes at the end, removes also several slashes
+                    $normalizedDirRoot = rtrim($normalizedDirRoot, '/');
+
+                    // Without the extra slash at the end a root like /var/www/moodle would wrongly be considered
+                    // a prefix of /var/www/moodle2. By comparing /var/www/moodle/ with /var/www/moodle2/
+                    // the check fails as expected.
+                    if (strpos($normalizedDir . '/', $normalizedDirRoot . '/') === 0) {
+                        $relativePath = substr($normalizedDir, strlen($normalizedDirRoot));
+                        if ($relativePath === '' || $relativePath[0] !== '/') {
+                            $relativePath = '/' . ltrim($relativePath, '/');
+                        }
+                        $module = ['name' => $component, 'fullpath' => $relativePath . '/module.js', 'requires' => []];
                     }
+
                 }
             }
         }
